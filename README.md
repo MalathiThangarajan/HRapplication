@@ -1,32 +1,70 @@
-# React + TypeScript + Vite
+# NexusHR – Human Resource Management System
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A modern, responsive Human Resource Management System (HRMS) designed to simplify employee management, attendance tracking, leave management, and payroll operations.
 
-Currently, two official plugins are available:
+## Technology Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- React.js
+- TypeScript
+- Vite
+- Tailwind CSS
+- Supabase
+- PostgreSQL
 
-## React Compiler
+## Core Modules
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Employee and HR Admin authentication
+- Role-Based Access Control (RBAC)
+- Two-Factor Authentication (2FA)
+- Employee directory management
+- Attendance check-in and check-out
+- Employee leave application
+- HR leave approval and rejection
+- Leave balance management
+- Email notifications
+- Payroll management
+- Payslip generation
 
-## Expanding the Oxlint configuration
+## Project Setup
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+### 1. Clone the repository
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+git clone https://github.com/MalathiThangarajan/HRapplication.git
+cd HRapplication
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+### 2. Install dependencies
+
+```bash
+npm install
+```
+
+### 3. Configure environment variables
+
+Create a `.env` file in the project root:
+
+```env
+VITE_SUPABASE_URL=your_supabase_project_url
+VITE_SUPABASE_ANON_KEY=your_supabase_publishable_or_anon_key
+```
+
+Never commit actual credentials or secret keys.
+
+### 4. Start the development server
+
+```bash
+npm run dev
+```
+
+## Development
+
+This project uses Vite for fast development and React with TypeScript.
+
+## Project Status
+
+Under development. Supabase database integration, authentication, HR workflows, and additional modules are being implemented.
+
+## License
+
+All rights reserved.
