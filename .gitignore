@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local environment and Supabase temporary files
+.env
+supabase/.temp/

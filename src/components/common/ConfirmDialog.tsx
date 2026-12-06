@@ -1,3 +1,4 @@
+
 import {
   Dialog,
   DialogContent,
@@ -6,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+
 import { Button } from '@/components/ui/button';
 
 interface ConfirmDialogProps {
@@ -17,7 +19,7 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: 'default' | 'destructive' | 'success' | 'primary';
   loading?: boolean;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
 }
 
 export function ConfirmDialog({
@@ -31,18 +33,36 @@ export function ConfirmDialog({
   loading = false,
   onConfirm,
 }: ConfirmDialogProps) {
+  const handleConfirm = async () => {
+    await onConfirm();
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="pt-1">{description}</DialogDescription>
+          <DialogDescription className="pt-1">
+            {description}
+          </DialogDescription>
         </DialogHeader>
+
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={loading}
+          >
             {cancelLabel}
           </Button>
-          <Button variant={variant} onClick={onConfirm} disabled={loading}>
+
+          <Button
+            type="button"
+            variant={variant}
+            onClick={() => void handleConfirm()}
+            disabled={loading}
+          >
             {loading ? 'Processing...' : confirmLabel}
           </Button>
         </DialogFooter>

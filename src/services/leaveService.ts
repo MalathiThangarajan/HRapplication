@@ -1,5 +1,11 @@
+
 import { getSupabase } from '@/lib/supabase';
-import type { LeaveApplication, LeaveBalance, LeaveStatus, LeaveType } from '@/types/hrms';
+import type {
+  LeaveApplication,
+  LeaveBalance,
+  LeaveStatus,
+  LeaveType,
+} from '@/types/hrms';
 
 export interface SubmitLeavePayload {
   leave_type: LeaveType;
@@ -12,8 +18,16 @@ export interface SubmitLeavePayload {
 }
 
 export const leaveService = {
-  async getMyLeaveBalance(employeeId: string, year = new Date().getFullYear()): Promise<LeaveBalance | null> {
+  // ============================================================
+  // 1. GET MY LEAVE BALANCE
+  // ============================================================
+
+  async getMyLeaveBalance(
+    employeeId: string,
+    year = new Date().getFullYear()
+  ): Promise<LeaveBalance | null> {
     const supabase = getSupabase();
+
     const { data, error } = await supabase
       .from('leave_balances')
       .select('*')
@@ -21,166 +35,310 @@ export const leaveService = {
       .eq('year', year)
       .maybeSingle();
 
-    if (error) throw error;
-    if (data) return data as LeaveBalance;
+    if (error) {
+      console.error('Failed to load my leave balance:', error);
+      throw error;
+    }
+
+    if (data) {
+      return data as LeaveBalance;
+    }
 
     // Ensure leave balance row exists via RPC
-    const { data: ensured, error: rpcErr } = await supabase.rpc('ensure_leave_balance', {
-      p_employee_id: employeeId,
-      p_year: year,
-    });
-    if (rpcErr) return null;
+    const { data: ensured, error: rpcErr } = await supabase.rpc(
+      'ensure_leave_balance',
+      {
+        p_employee_id: employeeId,
+        p_year: year,
+      }
+    );
+
+    if (rpcErr) {
+      console.error('Failed to ensure leave balance:', rpcErr);
+      return null;
+    }
+
     return ensured as LeaveBalance;
   },
 
-  async listMyLeaveApplications(employeeId: string): Promise<LeaveApplication[]> {
+  // ============================================================
+  // 2. LIST MY LEAVE APPLICATIONS
+  // ============================================================
+
+  async listMyLeaveApplications(
+    employeeId: string
+  ): Promise<LeaveApplication[]> {
     const supabase = getSupabase();
+
     const { data, error } = await supabase
       .from('leave_applications')
       .select('*')
       .eq('employee_id', employeeId)
       .order('created_at', { ascending: false });
 
-    if (error) throw error;
+    if (error) {
+      console.error('Failed to load my leave applications:', error);
+      throw error;
+    }
+
     return (data ?? []) as LeaveApplication[];
   },
+
+  // ============================================================
+  // 3. LIST ALL LEAVE APPLICATIONS (HR)
+  // ============================================================
 
   async listAllLeaveApplications(): Promise<LeaveApplication[]> {
     const supabase = getSupabase();
+
     const { data, error } = await supabase
       .from('leave_applications')
-      .select(
-        '*, employee:employees(id, employee_code, full_name, email, designation, department_id, department:departments(id, name, code))'
-      )
+      .select(`
+        *,
+        employee:employees!leave_applications_employee_id_fkey (
+          id,
+          employee_code,
+          full_name,
+          email,
+          designation,
+          department_id,
+          department:departments!employees_department_id_fkey (
+            id,
+            name,
+            code
+          )
+        )
+      `)
       .order('created_at', { ascending: false });
 
-    if (error) throw error;
+    if (error) {
+      console.error('Failed to load HR leave applications:', error);
+      throw error;
+    }
+
     return (data ?? []) as LeaveApplication[];
   },
 
-  async getEmployeeLeaveBalance(employeeId: string, year: number): Promise<LeaveBalance | null> {
+  // ============================================================
+  // 4. GET EMPLOYEE LEAVE BALANCE
+  // ============================================================
+
+  async getEmployeeLeaveBalance(
+    employeeId: string,
+    year: number
+  ): Promise<LeaveBalance | null> {
     const supabase = getSupabase();
+
     const { data, error } = await supabase
       .from('leave_balances')
       .select('*')
       .eq('employee_id', employeeId)
       .eq('year', year)
       .maybeSingle();
-    if (error) throw error;
+
+    if (error) {
+      console.error('Failed to load employee leave balance:', error);
+      throw error;
+    }
+
     return (data as LeaveBalance | null) ?? null;
   },
 
-  async uploadLeaveAttachment(userId: string, file: File): Promise<string> {
+  // ============================================================
+  // 5. UPLOAD LEAVE ATTACHMENT
+  // ============================================================
+
+  async uploadLeaveAttachment(
+    userId: string,
+    file: File
+  ): Promise<string> {
     const supabase = getSupabase();
-    const sanitizedName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+
+    const sanitizedName = file.name.replace(
+      /[^a-zA-Z0-9._-]/g,
+      '_'
+    );
+
     const path = `${userId}/${Date.now()}-${sanitizedName}`;
-    const { error } = await supabase.storage.from('leave-attachments').upload(path, file);
-    if (error) throw error;
+
+    const { error } = await supabase.storage
+      .from('leave-attachments')
+      .upload(path, file);
+
+    if (error) {
+      console.error('Failed to upload leave attachment:', error);
+      throw error;
+    }
+
     return path;
   },
 
+  // ============================================================
+  // 6. GET ATTACHMENT SIGNED URL
+  // ============================================================
+
   async getAttachmentSignedUrl(path: string): Promise<string> {
     const supabase = getSupabase();
+
     const { data, error } = await supabase.storage
       .from('leave-attachments')
       .createSignedUrl(path, 300);
-    if (error) throw error;
+
+    if (error) {
+      console.error('Failed to generate attachment URL:', error);
+      throw error;
+    }
+
     return data.signedUrl;
   },
 
-  async submitLeaveApplication(userId: string, payload: SubmitLeavePayload): Promise<LeaveApplication> {
+  // ============================================================
+  // 7. SEND EMAIL NOTIFICATION
+  // ============================================================
+
+  async sendLeaveEmail(
+    eventType:
+      | 'leave_submitted'
+      | 'leave_approved'
+      | 'leave_rejected',
+    applicationId: string
+  ): Promise<boolean> {
     const supabase = getSupabase();
+
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        'send-email',
+        {
+          body: {
+            event_type: eventType,
+            application_id: applicationId,
+          },
+        }
+      );
+
+      if (error) {
+        console.warn('Leave email notification failed:', error);
+        return false;
+      }
+
+      console.log('Leave email notification response:', data);
+
+      return Number(data?.sent ?? 0) > 0;
+    } catch (error) {
+      console.warn('Leave email notification error:', error);
+      return false;
+    }
+  },
+
+  // ============================================================
+  // 8. SUBMIT LEAVE APPLICATION + EMAIL
+  // ============================================================
+
+  async submitLeaveApplication(
+    userId: string,
+    payload: SubmitLeavePayload
+  ): Promise<LeaveApplication> {
+    const supabase = getSupabase();
+
     let attachmentPath: string | null = null;
 
+    // Upload attachment if provided
     if (payload.attachmentFile) {
-      attachmentPath = await this.uploadLeaveAttachment(userId, payload.attachmentFile);
+      attachmentPath = await this.uploadLeaveAttachment(
+        userId,
+        payload.attachmentFile
+      );
     }
 
-    const { data, error } = await supabase.rpc('submit_leave_application', {
-      p_leave_type: payload.leave_type,
-      p_start_date: payload.start_date,
-      p_end_date: payload.end_date,
-      p_is_half_day: Boolean(payload.is_half_day),
-      p_half_day_session: payload.is_half_day ? payload.half_day_session || 'first_half' : null,
-      p_reason: payload.reason.trim(),
-      p_attachment_path: attachmentPath,
-    });
+    // Submit leave application using PostgreSQL RPC
+    const { data, error } = await supabase.rpc(
+      'submit_leave_application',
+      {
+        p_leave_type: payload.leave_type,
+        p_start_date: payload.start_date,
+        p_end_date: payload.end_date,
+        p_is_half_day: Boolean(payload.is_half_day),
+        p_half_day_session: payload.is_half_day
+          ? payload.half_day_session || 'first_half'
+          : null,
+        p_reason: payload.reason.trim(),
+        p_attachment_path: attachmentPath,
+      }
+    );
 
-    if (error) throw error;
+    if (error) {
+      console.error('Failed to submit leave application:', error);
+      throw error;
+    }
+
     const created = data as LeaveApplication;
 
-    // Dispatch HR email notification non-blockingly via Edge Function
-    supabase.functions
-      .invoke('notify-hr-leave', {
-        body: { applicationId: created.id },
-      })
-      .catch((err) => {
-        console.warn('HR leave email notification warning:', err);
-      });
+    if (!created?.id) {
+      throw new Error(
+        'Leave application was submitted, but no application ID was returned.'
+      );
+    }
+
+    // Send employee and HR notification emails.
+    // Email failure will not undo the successful leave submission.
+    const emailSent = await this.sendLeaveEmail(
+      'leave_submitted',
+      created.id
+    );
+
+    console.log(
+      'Leave submitted. Email notification status:',
+      emailSent
+    );
 
     return created;
   },
+
+  // ============================================================
+  // 9. APPROVE / REJECT LEAVE APPLICATION + EMAIL
+  // ============================================================
 
   async reviewLeaveApplication(params: {
     applicationId: string;
     decision: Extract<LeaveStatus, 'APPROVED' | 'REJECTED'>;
     remarks?: string;
-  }): Promise<{ application: LeaveApplication; emailSent: boolean }> {
+  }): Promise<{
+    application: LeaveApplication;
+    emailSent: boolean;
+  }> {
     const supabase = getSupabase();
 
-    // Try unified Edge Function first (executes transactional RPC + sends Resend email server-side)
-    try {
-      const { data, error } = await supabase.functions.invoke('approve-leave', {
-        body: {
-          applicationId: params.applicationId,
-          decision: params.decision,
-          remarks: params.remarks || null,
-        },
-      });
+    // Update leave application using secure PostgreSQL RPC
+    const { data: rpcData, error: rpcError } = await supabase.rpc(
+      'review_leave_application',
+      {
+        p_application_id: params.applicationId,
+        p_decision: params.decision,
+        p_remarks: params.remarks || null,
+      }
+    );
 
-      if (!error && data?.ok) {
-        return {
-          application: data.application as LeaveApplication,
-          emailSent: Boolean(data.email?.sent),
-        };
-      }
-      if (data?.error) {
-        throw new Error(data.error);
-      }
-    } catch (fnErr) {
-      // If Edge Function is not deployed yet, fall back cleanly to the transactional PostgreSQL RPC
-      // while re-throwing genuine business logic errors!
-      const msg = fnErr instanceof Error ? fnErr.message : String(fnErr);
-      if (
-        msg.includes('already been') ||
-        msg.includes('Insufficient') ||
-        msg.includes('Forbidden') ||
-        msg.includes('Remarks') ||
-        msg.includes('remarks') ||
-        msg.includes('own leave')
-      ) {
-        throw fnErr;
-      }
+    if (rpcError) {
+      console.error('Failed to review leave application:', rpcError);
+      throw rpcError;
     }
 
-    const { data: rpcData, error: rpcError } = await supabase.rpc('review_leave_application', {
-      p_application_id: params.applicationId,
-      p_decision: params.decision,
-      p_remarks: params.remarks || null,
-    });
+    // Select the appropriate email event
+    const eventType =
+      params.decision === 'APPROVED'
+        ? 'leave_approved'
+        : 'leave_rejected';
 
-    if (rpcError) throw rpcError;
+    // Send notification after successful database update
+    const emailSent = await this.sendLeaveEmail(
+      eventType,
+      params.applicationId
+    );
 
-    // Attempt email notification separately
-    let emailSent = false;
-    try {
-      const { data: emailRes } = await supabase.functions.invoke('notify-leave-decision', {
-        body: { applicationId: params.applicationId },
-      });
-      emailSent = Boolean(emailRes?.email?.sent);
-    } catch {
-      emailSent = false;
-    }
+    console.log(
+      `Leave ${params.decision.toLowerCase()}. Email notification status:`,
+      emailSent
+    );
 
     return {
       application: rpcData as LeaveApplication,
