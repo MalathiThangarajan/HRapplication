@@ -13,6 +13,7 @@ import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 import { MfaSetupPage } from '@/pages/auth/MfaSetupPage';
 import { MfaChallengePage } from '@/pages/auth/MfaChallengePage';
 import { AuthCallbackPage } from '@/pages/auth/AuthCallbackPage';
+import { AcceptInvitePage } from '@/pages/auth/AcceptInvitePage';
 import { EmployeeDashboardPage } from '@/pages/employee/EmployeeDashboardPage';
 import { ApplyLeavePage } from '@/pages/employee/ApplyLeavePage';
 import { MyLeavesPage } from '@/pages/employee/MyLeavesPage';
@@ -25,6 +26,7 @@ import { EmployeeDirectoryPage } from '@/pages/hr/EmployeeDirectoryPage';
 import { HrAttendancePage } from '@/pages/hr/HrAttendancePage';
 import { HrPayrollPage } from '@/pages/hr/HrPayrollPage';
 import { HrSettingsPage } from '@/pages/hr/HrSettingsPage';
+import { HrEmailLogsPage } from '@/pages/hr/HrEmailLogsPage';
 import { NotificationsPage } from '@/pages/NotificationsPage';
 
 export default function App() {
@@ -39,6 +41,7 @@ export default function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
+            <Route path="/accept-invite" element={<AcceptInvitePage />} />
 
             {/* MFA Enrollment & Challenge */}
             <Route path="/mfa-setup" element={<MfaSetupPage />} />
@@ -68,6 +71,7 @@ export default function App() {
                 <Route path="/hr/attendance" element={<HrAttendancePage />} />
                 <Route path="/hr/payroll" element={<HrPayrollPage />} />
                 <Route path="/hr/settings" element={<HrSettingsPage />} />
+                <Route path="/hr/email-log" element={<HrEmailLogsPage />} />
                 <Route path="/hr/profile" element={<EmployeeProfilePage />} />
               </Route>
             </Route>

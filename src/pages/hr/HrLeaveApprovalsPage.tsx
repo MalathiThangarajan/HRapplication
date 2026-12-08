@@ -155,8 +155,8 @@ export function HrLeaveApprovalsPage() {
       });
       toast.success(`Approved ${selectedApp.application_code}`, {
         description: res.emailSent
-          ? 'Leave balance deducted once and approval email sent.'
-          : 'Leave balance deducted once and employee notified in-app.',
+          ? 'Leave balance deducted once. Approval email handed to the email service (see Email Log for delivery).'
+          : 'Leave balance deducted once. Employee notified in-app; the email could not be sent (see Email Log).',
       });
       setApproveConfirmOpen(false);
       setSelectedApp(null);
@@ -185,8 +185,8 @@ export function HrLeaveApprovalsPage() {
       });
       toast.success(`Rejected ${selectedApp.application_code}`, {
         description: res.emailSent
-          ? 'No leave balance deducted. Rejection email sent to employee.'
-          : 'No leave balance deducted. Employee notified in-app.',
+          ? 'No leave balance deducted. Rejection email handed to the email service (see Email Log for delivery).'
+          : 'No leave balance deducted. Employee notified in-app; the email could not be sent (see Email Log).',
       });
       setRejectModalOpen(false);
       setSelectedApp(null);
