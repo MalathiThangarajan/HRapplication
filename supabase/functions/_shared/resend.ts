@@ -2,13 +2,24 @@ export interface SendEmailPayload {
   to: string | string[];
   subject: string;
   html: string;
+  /** Optional plain-text alternative (improves deliverability). */
+  text?: string;
+  /**
+   * Optional Resend Idempotency-Key (1-256 chars, kept 24h). A retry with the
+   * same key never produces a second email.
+   */
+  idempotencyKey?: string;
+  replyTo?: string;
+  tags?: { name: string; value: string }[];
 }
 
 export interface SendEmailResult {
+  /** true only means the provider API ACCEPTED the message, not that it was delivered. */
   sent: boolean;
   skipped?: boolean;
   reason?: string;
   id?: string;
+  statusCode?: number;
 }
 
 export async function sendResendEmail(payload: SendEmailPayload): Promise<SendEmailResult> {
@@ -28,31 +39,50 @@ export async function sendResendEmail(payload: SendEmailPayload): Promise<SendEm
     return { sent: false, skipped: true, reason: 'No recipients provided' };
   }
 
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: fromEmail,
-      to: recipients,
-      subject: payload.subject,
-      html: payload.html,
-    }),
-  });
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+  };
+  if (payload.idempotencyKey) {
+    headers['Idempotency-Key'] = payload.idempotencyKey;
+  }
+
+  let res: Response;
+  try {
+    res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        from: fromEmail,
+        to: recipients,
+        subject: payload.subject,
+        html: payload.html,
+        ...(payload.text ? { text: payload.text } : {}),
+        ...(payload.replyTo ? { reply_to: payload.replyTo } : {}),
+        ...(payload.tags?.length ? { tags: payload.tags } : {}),
+      }),
+    });
+  } catch (err) {
+    console.error('Resend network error:', err instanceof Error ? err.message : err);
+    return { sent: false, reason: 'Could not reach the email provider' };
+  }
 
   if (!res.ok) {
+    // Log the provider's explanation server-side only. It is never returned to browsers.
     const errText = await res.text();
     console.error('Resend API error:', res.status, errText);
     return {
       sent: false,
+      statusCode: res.status,
       reason: `Email provider returned status ${res.status}`,
     };
   }
 
-  const data = await res.json();
-  return { sent: true, id: data?.id };
+  const data = await res.json().catch(() => null);
+  if (!data?.id) {
+    return { sent: false, statusCode: res.status, reason: 'Email provider did not return a message id' };
+  }
+  return { sent: true, id: data.id, statusCode: res.status };
 }
 
 export function renderBrandedEmail(options: {

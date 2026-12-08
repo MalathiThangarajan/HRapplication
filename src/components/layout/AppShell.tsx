@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   LayoutDashboard,
   LogOut,
+  Mail,
   Menu,
   Settings,
   ShieldCheck,
@@ -52,6 +53,7 @@ const hrNav: NavItem[] = [
   { label: 'Attendance', to: '/hr/attendance', icon: Clock },
   { label: 'Payroll & Payslips', to: '/hr/payroll', icon: FileSpreadsheet },
   { label: 'Policies & Settings', to: '/hr/settings', icon: Settings },
+  { label: 'Email Log', to: '/hr/email-log', icon: Mail },
   { label: 'Notifications', to: '/notifications', icon: Bell },
 ];
 

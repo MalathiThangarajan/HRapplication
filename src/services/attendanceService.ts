@@ -1,5 +1,6 @@
 
 import { getSupabase } from '@/lib/supabase';
+import { emailService } from '@/services/emailService';
 import type { AttendanceRecord, AttendanceStatus } from '@/types/hrms';
 
 // Explicit foreign-key relationships prevent Supabase PGRST201 errors.
@@ -190,6 +191,10 @@ export const attendanceService = {
     if (error) {
       throw error;
     }
+
+    // A database trigger queues an email when HR changes status/hours. Ask the
+    // server to send it. Best-effort: never blocks or fails the override.
+    void emailService.notifyAttendanceCorrected((data as AttendanceRecord).id);
 
     return data as AttendanceRecord;
   },

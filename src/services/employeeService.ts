@@ -1,5 +1,10 @@
 
 import { getSupabase } from '@/lib/supabase';
+import {
+  emailService,
+  readFunctionError,
+  type InvitationOutcome,
+} from '@/services/emailService';
 
 import type {
   AppRole,
@@ -33,6 +38,11 @@ export interface CreateEmployeePayload {
   initialPassword?: string;
   role?: AppRole;
 }
+
+/** The created employee, plus how the login invitation went (if one was attempted). */
+export type CreateEmployeeResult = Employee & {
+  invitation?: InvitationOutcome;
+};
 
 export interface UpdateEmployeePayload {
   full_name: string;
@@ -142,7 +152,7 @@ export const employeeService = {
 
   async createEmployee(
     payload: CreateEmployeePayload
-  ): Promise<Employee> {
+  ): Promise<CreateEmployeeResult> {
     const supabase = getSupabase();
 
     const normalizedEmail = payload.email.trim().toLowerCase();
@@ -205,9 +215,12 @@ export const employeeService = {
         authError
       );
 
+      const serverMessage = await readFunctionError(authError, '');
+
       throw new Error(
-        'Employee record was created, but login account provisioning failed. ' +
-        'Please check the create-employee-user Edge Function logs.'
+        'Employee record was created, but login account provisioning failed' +
+        (serverMessage ? `: ${serverMessage}` : '.') +
+        ' You can retry with "Resend invitation" in the Employee Directory.'
       );
     }
 
@@ -228,7 +241,10 @@ export const employeeService = {
       employee.id
     );
 
-    return employee;
+    return {
+      ...employee,
+      invitation: authData.invitation as InvitationOutcome | undefined,
+    };
   },
 
   // ==========================================================
@@ -267,6 +283,11 @@ export const employeeService = {
       console.error('Failed to update employee:', error);
       throw error;
     }
+
+    // A database trigger queues an email when the designation, department,
+    // reporting manager or name changed. Ask the server to send it. Best-effort:
+    // never blocks or fails the save.
+    void emailService.notifyProfileUpdated(employeeId);
 
     return data as Employee;
   },

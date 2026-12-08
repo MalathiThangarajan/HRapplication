@@ -3,6 +3,7 @@ import {
   ArrowUpDown,
   Edit,
   Eye,
+  Mail,
   Plus,
   Search,
   UserX,
@@ -11,6 +12,7 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
 import { employeeService } from '@/services/employeeService';
+import { emailService } from '@/services/emailService';
 import type { Department, Employee, EmploymentStatus } from '@/types/hrms';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { EmploymentStatusBadge } from '@/components/common/StatusBadge';
@@ -203,7 +205,7 @@ export function EmployeeDirectoryPage() {
         });
         toast.success(`Updated ${formState.full_name}`);
       } else {
-        await employeeService.createEmployee({
+        const created = await employeeService.createEmployee({
           full_name: formState.full_name.trim(),
           email: formState.email.trim(),
           phone: formState.phone.trim() || undefined,
@@ -221,7 +223,19 @@ export function EmployeeDirectoryPage() {
           initialPassword: formState.initialPassword || undefined,
           role: 'employee',
         });
-        toast.success(`Added ${formState.full_name} to Employee Directory`);
+        if (created.invitation && !created.invitation.emailAccepted) {
+          // Account exists, but the email did not go out: do not claim success.
+          toast.warning(`Added ${formState.full_name}, but the invitation email was not sent`, {
+            description: `${created.invitation.detail} Use "Resend invitation" on their row once fixed.`,
+          });
+        } else if (created.invitation?.method === 'invite') {
+          toast.success(`Added ${formState.full_name} to Employee Directory`, {
+            description:
+              'Invitation email handed to the email service. Check the Email Log for delivery status.',
+          });
+        } else {
+          toast.success(`Added ${formState.full_name} to Employee Directory`);
+        }
       }
 
       setFormOpen(false);
@@ -230,6 +244,28 @@ export function EmployeeDirectoryPage() {
       toast.error(err instanceof Error ? err.message : 'Failed to save employee');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const [resendingId, setResendingId] = useState<string | null>(null);
+
+  const handleResendInvitation = async (emp: Employee) => {
+    setResendingId(emp.id);
+    try {
+      const outcome = await emailService.resendInvitation(emp.id);
+      if (outcome.emailAccepted) {
+        toast.success(`Invitation re-sent to ${emp.full_name}`, {
+          description: 'Handed to the email service. Check the Email Log for delivery status.',
+        });
+      } else {
+        toast.warning(`Invitation could not be sent to ${emp.full_name}`, {
+          description: outcome.detail,
+        });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to resend invitation');
+    } finally {
+      setResendingId(null);
     }
   };
 
@@ -414,6 +450,18 @@ export function EmployeeDirectoryPage() {
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
+                            {emp.employment_status !== 'inactive' &&
+                              emp.employment_status !== 'terminated' && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title="Resend invitation (only works for employees who have not activated their account)"
+                                disabled={resendingId === emp.id}
+                                onClick={() => void handleResendInvitation(emp)}
+                              >
+                                <Mail className="h-4 w-4" />
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="icon"
@@ -629,11 +677,11 @@ export function EmployeeDirectoryPage() {
                       setFormState((s) => ({ ...s, createAuthAccount: e.target.checked }))
                     }
                   />
-                  Also provision Supabase Auth login account (requires Edge Function deployed)
+                  Also provision login account (leave the password empty to email an activation link)
                 </label>
                 {formState.createAuthAccount && (
                   <div className="space-y-1.5">
-                    <Label>Initial Password (leave empty to send Email Invite)</Label>
+                    <Label>Initial Password (leave empty to email an activation link)</Label>
                     <Input
                       type="password"
                       placeholder="Min 8 characters, or blank for email invite"
